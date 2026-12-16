@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Udolf control</title>
+<meta name="claude:search" content="Una app web per controlar l'animatrònic Udolf des del mòbil: parlar-hi amb una IA de veu i enviar-li ordres com ballar, saludar o mirar al voltant. Mostra un dibuix animat de l'Udolf, botons d'ordres i l'estat dels sis servos. És un comandament o panell de control per a un robot o titella animatrònica.">
+<meta name="theme-color" content="#1f5c57">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#2a7a72,#123a37);--deep:light-dark(#1f5c57,#0c2927);--panel:light-dark(#f4f1ea,#1b4743);--ink:light-dark(#18302e,#eef3ef);--on:#f7f4ec;--acc:#f2a33a;--pink:#d9919a;--olive:#a6b86c;--teal:#7cc3b6;--muted:light-dark(#5b6f6c,#a9c2bd)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Nunito,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:Fredoka,Nunito,sans-serif;font-weight:600;line-height:1.05;margin:0}
+h1{font-size:clamp(34px,6vw,48px);color:var(--on)}
+h2{font-size:24px;margin-bottom:12px}
+.band{padding:clamp(20px,4vw,48px) max(4vw,16px)}
+.wrap{max-width:1100px;margin:0 auto}
+header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{background:var(--deep);color:var(--on);border-radius:99px;padding:6px 14px;font-size:14px;font-weight:700;display:flex;align-items:center;gap:8px}
+.dot{width:10px;height:10px;border-radius:50%;background:#e2655a}
+.dot.ok{background:#8fe07a}
+.stage{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:24px;align-items:center;margin-top:16px}
+@media(max-width:760px){.stage{grid-template-columns:minmax(0,1fr)}}
+.pic{background:radial-gradient(circle at 50% 40%,#3d9b90,var(--deep) 75%);border-radius:28px;aspect-ratio:1/1;max-height:62vh;display:grid;place-items:center;position:relative;overflow:hidden}
+.pic svg{width:92%;height:92%}
+.bubble{position:absolute;left:14px;right:14px;bottom:14px;background:var(--on);color:#18302e;border-radius:18px;padding:10px 14px;font-weight:600;min-height:46px;opacity:0;transition:opacity .25s}
+.bubble.show{opacity:1}
+.ctrl{display:flex;flex-direction:column;gap:16px}
+button{font:inherit;font-weight:700;border:0;cursor:pointer;min-height:44px;border-radius:14px}
+button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+#talk{background:var(--acc);color:#2b1a05;font-size:20px;font-family:Fredoka,sans-serif;padding:18px;border-radius:20px}
+#talk.live{background:#e2655a;color:#fff}
+#ble{background:var(--on);color:#18302e;padding:12px}
+#ble.ok{background:#8fe07a}
+.cmds{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px}
+.cmds button{background:var(--deep);color:var(--on);padding:10px}
+.cmds button:active{transform:scale(.96)}
+.hint{color:var(--on);opacity:.85;font-size:14px;margin:0}
+.lower{background:var(--panel)}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:32px}
+@media(max-width:760px){.grid2{grid-template-columns:minmax(0,1fr)}}
+.servo{display:grid;grid-template-columns:8.5em minmax(0,1fr) 3em;gap:10px;align-items:center;margin-bottom:10px;font-size:15px}
+.bar{height:14px;background:light-dark(#dcd7cc,#0f302d);border-radius:8px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--bg);border-radius:8px;transition:width .08s linear}
+.servo b{text-align:right;font-variant-numeric:tabular-nums}
+#log{list-style:none;margin:0;padding:0;max-height:300px;overflow:auto;font-size:15px}
+#log li{padding:6px 0;border-bottom:1px solid light-dark(#e2ddd2,#24524d)}
+#log .me{color:var(--muted)}
+#log .sys{color:var(--muted);font-size:13px}
+label{font-weight:700;display:block;margin-bottom:6px}
+input{font:inherit;font-size:16px;width:100%;padding:10px 12px;border-radius:12px;border:2px solid light-dark(#cfc9bc,#2f625c);background:light-dark(#fff,#0f302d);color:var(--ink)}
+.small{font-size:13px;color:var(--muted)}
+code{background:light-dark(#e8e3d8,#0f302d);padding:1px 6px;border-radius:6px;overflow-wrap:anywhere}
+.tools{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 0;padding:0;list-style:none}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<section class="band">
+<div class="wrap">
+<header>
+<h1>Udolf</h1>
+<div class="chips">
+<span class="chip"><span class="dot" id="dBle"></span><span id="tBle">Bluetooth: desconnectat</span></span>
+<span class="chip"><span class="dot" id="dVoz"></span><span id="tVoz">Veu: aturada</span></span>
+</div>
+</header>
+
+<div class="stage">
+<div class="pic">
+<svg viewBox="0 0 400 420" aria-label="Dibuix animat de l'Udolf">
+<ellipse cx="200" cy="402" rx="120" ry="12" fill="#0c2927" opacity=".45"/>
+<g fill="#7cc3b6"><path d="M140 330 q-8 50 -30 64 h60 q-8 -30 -6 -64z"/><path d="M260 330 q8 50 30 64 h-60 q8 -30 6 -64z"/></g>
+<g id="torso">
+<g id="armL"><path d="M110 230 q-60 10 -70 70 q-4 26 22 26 q20 0 22 -24 q4 -30 34 -40z" fill="#7cc3b6"/><path d="M48 300 q-2 22 16 24" stroke="#5aa597" stroke-width="5" fill="none"/></g>
+<g id="armR"><path d="M290 230 q60 10 70 70 q4 26 -22 26 q-20 0 -22 -24 q-4 -30 -34 -40z" fill="#7cc3b6"/><path d="M352 300 q2 22 -16 24" stroke="#5aa597" stroke-width="5" fill="none"/></g>
+<path d="M200 190 C110 190 90 260 100 300 C112 348 160 362 200 362 C240 362 288 348 300 300 C310 260 290 190 200 190z" fill="#d9919a"/>
+<path d="M200 190 C290 190 310 260 300 300 C288 348 240 362 200 362z" fill="#a6b86c"/>
+<path d="M104 312 C130 356 270 356 296 312 C290 350 240 368 200 368 C160 368 110 350 104 312z" fill="#7cc3b6"/>
+<path d="M200 196 C130 198 110 250 112 280" stroke="#fff" stroke-opacity=".25" stroke-width="8" fill="none" stroke-linecap="round"/>
+<g id="head">
+<path d="M200 40 C260 40 296 110 292 170 C290 205 250 222 200 222 C150 222 110 205 108 170 C104 110 140 40 200 40z" fill="#a6b86c"/>
+<path d="M200 40 C150 40 118 100 116 150" stroke="#c7d79a" stroke-width="8" fill="none" stroke-linecap="round"/>
+<g id="eyes">
+<circle cx="160" cy="128" r="28" fill="#f7f4ec"/><circle cx="240" cy="128" r="28" fill="#f7f4ec"/>
+<g id="pupils"><circle cx="160" cy="128" r="15" fill="#8a6bb0"/><circle cx="240" cy="128" r="15" fill="#8a6bb0"/><circle cx="165" cy="123" r="4" fill="#fff"/><circle cx="245" cy="123" r="4" fill="#fff"/></g>
+<rect id="lidL" x="130" y="98" width="60" height="30" rx="12" fill="#8fa35a"/><rect id="lidR" x="210" y="98" width="60" height="30" rx="12" fill="#8fa35a"/>
+</g>
+<path d="M140 168 q60 -14 120 0 q34 6 34 18 q-60 6 -154 0 q-30 -8 0 -18z" fill="#c58e6c"/>
+<g id="jaw"><path d="M150 186 q56 4 140 0 q-6 18 -64 22 q-60 2 -76 -22z" fill="#a8704f"/></g>
+</g>
+</g>
+</svg>
+<div class="bubble" id="bubble"></div>
+</div>
+
+<div class="ctrl">
+<button id="ble">Connectar amb l'Udolf (Bluetooth)</button>
+<button id="talk">🎤 Parlar amb l'Udolf</button>
+<div class="cmds" id="cmds"></div>
+<p class="hint" id="hint">Prova els botons: el dibuix es mou com ho farien els servos. Sense l'Udolf connectat, tot funciona en mode demo.</p>
+</div>
+</div>
+</div>
+</section>
+
+<section class="band lower">
+<div class="wrap grid2">
+<div>
+<h2>Servos en directe</h2>
+<div id="servos"></div>
+<p class="small">L'angle que l'ESP32 enviaria a cada canal de la PCA9685.</p>
+</div>
+<div>
+<h2>Conversa</h2>
+<ul id="log"></ul>
+</div>
+</div>
+</section>
+
+<section class="band lower" style="padding-top:0">
+<div class="wrap grid2">
+<div>
+<h2>Configuració</h2>
+<label for="agent">ID de l'agent d'ElevenLabs</label>
+<input id="agent" placeholder="agent_..." autocomplete="off">
+<p class="small">El trobaràs a ElevenLabs → Agents, quan hagis creat l'Udolf. Es desa només en aquest mòbil.</p>
+</div>
+<div>
+<h2>Eines per crear a l'agent</h2>
+<p class="small">A ElevenLabs, a l'agent → <i>Tools</i> → <i>Client tool</i>, crea'n una per a cada ordre amb aquests noms. La IA les farà servir quan li diguis, per exemple, "Udolf, balla!".</p>
+<ul class="tools" id="tools"></ul>
+</div>
+</div>
+</section>
+
+<script>
+{
+const S=[['ex','Ulls ←→',0],['ey','Ulls ↑↓',1],['lid','Parpelles',2],['mouth','Boca',3],['arms','Braços',4],['torso','Tors',5]];
+const rest={ex:90,ey:90,lid:20,mouth:0,arms:20,torso:90};
+const pos={...rest},target={...rest};
+const $=id=>document.getElementById(id);
+
+const CMDS={
+ balla:{t:'Balla',seq:[[0,{torso:65,arms:120}],[300,{torso:115,arms:40}],[300,{torso:65,arms:120}],[300,{torso:115,arms:40}],[300,{torso:65,arms:120,ex:50}],[300,{torso:115,arms:40,ex:130}],[300,{torso:90,arms:20,ex:90}]]},
+ saluda:{t:'Saluda',seq:[[0,{arms:140,torso:95}],[250,{arms:100}],[250,{arms:140}],[250,{arms:100}],[250,{arms:140}],[350,{arms:20,torso:90}]]},
+ mira_esquerra:{t:'Mira ←',seq:[[0,{ex:35,torso:105}],[1400,{ex:90,torso:90}]]},
+ mira_dreta:{t:'Mira →',seq:[[0,{ex:145,torso:75}],[1400,{ex:90,torso:90}]]},
+ assentir:{t:'Fes que sí',seq:[[0,{ey:60}],[220,{ey:120}],[220,{ey:60}],[220,{ey:120}],[220,{ey:90}]]},
+ negar:{t:'Fes que no',seq:[[0,{ex:50}],[200,{ex:130}],[200,{ex:50}],[200,{ex:130}],[200,{ex:90}]]},
+ dorm:{t:'Dorm',seq:[[0,{lid:100,ey:120,arms:0,torso:90}],[4000,{lid:20,ey:90}]]}
+};
+
+$('cmds').innerHTML=Object.entries(CMDS).map(([k,c])=>`<button data-c="${k}">${c.t}</button>`).join('');
+$('tools').innerHTML=Object.keys(CMDS).map(k=>`<li><code>${k}</code></li>`).join('');
+$('servos').innerHTML=S.map(([k,n,ch])=>`<div class="servo"><span>${ch} · ${n}</span><span class="bar"><i id="b_${k}"></i></span><b id="v_${k}">90°</b></div>`).join('');
+
+let busy=0,timers=[];
+function play(name){
+  const c=CMDS[name];if(!c)return 'Ordre desconeguda';
+  timers.forEach(clearTimeout);timers=[];busy=1;
+  let t=0;c.seq.forEach(([d,p])=>{t+=d;timers.push(setTimeout(()=>Object.assign(target,p),t))});
+  timers.push(setTimeout(()=>busy=0,t+300));
+  send(name);
+  return 'Fet: '+c.t;
+}
+
+function log(txt,cls=''){
+  const li=document.createElement('li');li.className=cls;li.textContent=txt;
+  $('log').prepend(li);
+}
+
+/* Bluetooth BLE (Nordic UART) */
+const SVC='6e400001-b5a3-f393-e0a9-e50e24dcca9e',RX='6e400002-b5a3-f393-e0a9-e50e24dcca9e';
+let rx=null;
+function setBle(ok){$('dBle').classList.toggle('ok',ok);$('tBle').textContent='Bluetooth: '+(ok?'connectat':'desconnectat');$('ble').classList.toggle('ok',ok);$('ble').textContent=ok?'Udolf connectat ✓':"Connectar amb l'Udolf (Bluetooth)"}
+async function send(cmd){
+  if(!rx){log('(demo) → '+cmd,'sys');return}
+  try{await rx.writeValue(new TextEncoder().encode(cmd+'\n'));log('→ Udolf: '+cmd,'sys')}catch(e){log('Error enviant: '+e.message,'sys')}
+}
+$('ble').addEventListener('click',async()=>{
+  if(!navigator.bluetooth){log("Aquest navegador no té Web Bluetooth. Obre la pàgina amb Chrome a l'Android.",'sys');return}
+  try{
+    const dev=await navigator.bluetooth.requestDevice({filters:[{namePrefix:'Udolf'}],optionalServices:[SVC]});
+    dev.addEventListener('gattserverdisconnected',()=>{rx=null;setBle(false);log('Udolf desconnectat','sys')});
+    const srv=await dev.gatt.connect();rx=await (await srv.getPrimaryService(SVC)).getCharacteristic(RX);
+    setBle(true);log('Connectat a '+dev.name,'sys');
+  }catch(e){log('No s\'ha pogut connectar: '+e.message,'sys')}
+});
+
+/* Veu amb ElevenLabs */
+try{$('agent').value=localStorage.getItem('udolf_agent')||''}catch(e){}
+$('agent').addEventListener('change',()=>{try{localStorage.setItem('udolf_agent',$('agent').value.trim())}catch(e){}});
+let conv=null,speaking=0;
+function setVoz(on,txt){$('dVoz').classList.toggle('ok',on);$('tVoz').textContent='Veu: '+txt;$('talk').classList.toggle('live',on);$('talk').textContent=on?'■ Acabar la conversa':"🎤 Parlar amb l'Udolf"}
+function say(t){const b=$('bubble');b.textContent=t;b.classList.add('show');clearTimeout(say.h);say.h=setTimeout(()=>b.classList.remove('show'),5000)}
+function loadSdk(){return window.ElevenLabsClient?Promise.resolve():new Promise((ok,ko)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/@elevenlabs/client@1.38.0/dist/lib.iife.js';s.onload=ok;s.onerror=()=>ko(new Error("no s'ha pogut carregar ElevenLabs"));document.head.append(s)})}
+
+const DEMO=[["me","Udolf, com estàs?"],["ud","Quack! Estic de meravella, tot i que aquests ulls em pesen una mica."],["me","Udolf, balla!"],["ud","Mira quins passos!","balla"],["me","Saluda la classe"],["ud","Hola a tothom!","saluda"]];
+let demoT=[];
+function demo(){
+  setVoz(true,'demo');log('Mode demo: conversa d\'exemple (aquí no hi ha micròfon)','sys');
+  let t=300;DEMO.forEach(([w,txt,cmd])=>{
+    demoT.push(setTimeout(()=>{
+      if(w==='me'){log('Tu: '+txt,'me')}else{log('Udolf: '+txt);say(txt);speaking=1;setTimeout(()=>speaking=0,1800);if(cmd)play(cmd)}
+    },t));t+=w==='me'?1400:2600});
+  demoT.push(setTimeout(()=>setVoz(false,'aturada'),t));
+}
+$('talk').addEventListener('click',async()=>{
+  if(conv){await conv.endSession();return}
+  if(demoT.length&&$('talk').classList.contains('live')){demoT.forEach(clearTimeout);demoT=[];speaking=0;setVoz(false,'aturada');return}
+  demoT=[];
+  const id=$('agent').value.trim();
+  if(!id){demo();return}
+  try{
+    setVoz(true,'connectant…');
+    await navigator.mediaDevices.getUserMedia({audio:true});
+    await loadSdk();
+    const tools={};Object.keys(CMDS).forEach(k=>tools[k]=()=>play(k));
+    conv=await ElevenLabsClient.Conversation.startSession({
+      agentId:id,clientTools:tools,
+      onConnect:()=>setVoz(true,'escoltant'),
+      onDisconnect:()=>{conv=null;speaking=0;setVoz(false,'aturada')},
+      onError:e=>log('Error: '+e,'sys'),
+      onModeChange:({mode})=>{speaking=mode==='speaking';setVoz(true,speaking?'parlant':'escoltant');send(speaking?'parla':'calla')},
+      onMessage:({message,source})=>{if(source==='user')log('Tu: '+message,'me');else{log('Udolf: '+message);say(message)}}
+    });
+  }catch(e){setVoz(false,'aturada');log('No s\'ha pogut començar ('+e.message+'). Fem el mode demo.','sys');demo()}
+});
+
+document.addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(b)play(b.dataset.c)});
+
+/* Moviments automàtics + dibuix */
+let nextLook=0,nextBlink=0,blinkEnd=0;
+function idle(now){
+  if(!busy&&now>nextLook){target.ex=60+Math.random()*60;target.ey=75+Math.random()*30;nextLook=now+1200+Math.random()*2500}
+  if(now>nextBlink){blinkEnd=now+140;nextBlink=now+2500+Math.random()*3000}
+  target.mouth=speaking?(Math.random()<.5?10+Math.random()*30:0):0;
+}
+const E=k=>document.getElementById(k);
+function draw(){
+  const dx=(pos.ex-90)/90*12,dy=(pos.ey-90)/90*10;
+  E('pupils').setAttribute('transform',`translate(${dx} ${dy})`);
+  const lid=performance.now()<blinkEnd?100:pos.lid;const h=4+lid/100*56;
+  ['lidL','lidR'].forEach(i=>E(i).setAttribute('height',h));
+  E('jaw').setAttribute('transform',`translate(0 ${pos.mouth/40*16})`);
+  E('armL').setAttribute('transform',`rotate(${pos.arms*0.9} 110 235)`);
+  E('armR').setAttribute('transform',`rotate(${-pos.arms*0.3} 290 235)`);
+  E('torso').setAttribute('transform',`rotate(${(pos.torso-90)*0.4} 200 360)`);
+  S.forEach(([k])=>{const v=Math.round(k==='lid'&&performance.now()<blinkEnd?100:pos[k]);E('b_'+k).style.width=(v/180*100)+'%';E('v_'+k).textContent=v+'°'});
+}
+function tick(now){
+  idle(now);
+  for(const k in pos)pos[k]+=(target[k]-pos[k])*(k==='mouth'?.5:.18);
+  draw();requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+log('Hola! Sóc l\'Udolf. Prem "Parlar" o un botó d\'ordre.','sys');
+}
+</script>
+</body>
+</html>
