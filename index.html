@@ -110,9 +110,14 @@ code{background:light-dark(#e8e3d8,#0f302d);padding:1px 6px;border-radius:6px;ov
 <h2>Fes-lo parlar amb un àudio</h2>
 <label for="afile" class="filebtn">🎵 Triar un àudio o vídeo del mòbil</label>
 <input type="file" id="afile" accept="audio/*,video/*" hidden>
+<label for="vfile" class="filebtn alt">🎤 Afegir la veu separada (opcional)</label>
+<input type="file" id="vfile" accept="audio/*,video/*" hidden>
+<p id="vname" class="vn">Sense veu separada: la boca segueix tota la cançó.</p>
 <audio id="aud" controls hidden></audio>
 <button id="mic">👂 Escoltar el so del voltant (per a YouTube)</button>
 <div class="meter"><i id="lvl"></i></div>
+<label for="sens" class="tog">Sensibilitat <input type="range" id="sens" min="1" max="10" value="6" style="flex:1;width:auto"></label>
+<label class="tog"><input type="checkbox" id="veu"> Només la veu (ignora els instruments)</label>
 <label class="tog"><input type="checkbox" id="tors" checked> El tors es mou sol</label>
 </div>
 <button id="jugar">🏃 Jugar: l'Udolf fuig!</button>
@@ -261,7 +266,7 @@ let nextLook=0,nextBlink=0,blinkEnd=0,nextTorso=0,torsFree=true,audioLvl=-1;
 function idle(now){
   if(!busy&&now>nextLook){target.ex=60+Math.random()*60;target.ey=75+Math.random()*30;nextLook=now+1200+Math.random()*2500}
   if(now>nextBlink){blinkEnd=now+140;nextBlink=now+2500+Math.random()*3000}
-  if(!busy&&torsFree&&now>nextTorso){const t=[0,40,100,100,150,180][Math.floor(Math.random()*6)];target.torso=t;target.ex=t>100?120:t<100?60:90;nextLook=now+2500;nextTorso=now+5000+Math.random()*9000}
+  if(!busy&&torsFree&&now>nextTorso){const t=[0,40,100,100,150,180][Math.floor(Math.random()*6)];target.torso=t;target.ex=t>100?120:t<100?60:90;const act=audioLvl>=0;nextLook=now+(act?900:2500);nextTorso=now+(act?1500+Math.random()*2500:5000+Math.random()*9000)}
   if(audioLvl>=0)target.mouth=audioLvl*0.4;
   else target.mouth=speaking?(Math.random()<.5?10+Math.random()*30:0):0;
 }
@@ -279,20 +284,39 @@ function draw(){
 }
 function tick(now){
   idle(now);
-  for(const k in pos)pos[k]+=(target[k]-pos[k])*(k==='mouth'?.5:(k==='torso'&&!busy)?.03:.18);
+  for(const k in pos)pos[k]+=(target[k]-pos[k])*(k==='mouth'?.5:(k==='torso'&&!busy)?(audioLvl>=0?.09:.03):.18);
   draw();requestAnimationFrame(tick);
 }
 /* Àudio -> boca */
-let ac=null,an=null,elSrc=null,micStream=null,micSrc=null,lastSent=-99,lastT=0,smooth=0;
+let peak=0.004,ac=null,an=null,elSrc=null,micStream=null,micSrc=null,lastSent=-99,lastT=0,smooth=0;
 const aud=$('aud');
-function ensureAC(){if(!ac){ac=new (window.AudioContext||window.webkitAudioContext)();an=ac.createAnalyser();an.fftSize=1024;an.smoothingTimeConstant=0.3}if(ac.state==='suspended')ac.resume()}
+let anM=null,anS=null,inV=null;
+function ensureAC(){
+  if(!ac){
+    ac=new (window.AudioContext||window.webkitAudioContext)();
+    an=ac.createAnalyser();an.fftSize=1024;an.smoothingTimeConstant=0.3;
+    /* Cadena "només veu": la veu sol anar al centre de l'estèreo i entre 250 i 3500 Hz.
+       mig = (E+D)/2, costats = (E-D)/2. Veu ≈ mig - costats, filtrat a la banda de la veu. */
+    inV=ac.createGain();
+    inV.channelCount=2;inV.channelCountMode='explicit';inV.channelInterpretation='speakers'; // mono -> E=D
+    const sp=ac.createChannelSplitter(2);inV.connect(sp);
+    const mid=ac.createGain(),side=ac.createGain(),inv=ac.createGain();mid.gain.value=.5;side.gain.value=.5;inv.gain.value=-1;
+    sp.connect(mid,0);sp.connect(mid,1);sp.connect(side,0);sp.connect(inv,1);inv.connect(side);
+    const band=n=>{const h=ac.createBiquadFilter();h.type='highpass';h.frequency.value=250;const l=ac.createBiquadFilter();l.type='lowpass';l.frequency.value=3500;n.connect(h);h.connect(l);const a=ac.createAnalyser();a.fftSize=1024;l.connect(a);return a};
+    anM=band(mid);anS=band(side);
+  }
+  if(ac.state==='suspended')ac.resume();
+}
+function rmsOf(a){a.getFloatTimeDomainData(buf);let q=0;for(let i=0;i<buf.length;i++)q+=buf[i]*buf[i];return Math.sqrt(q/buf.length)}
 const buf=new Float32Array(1024);
 function meter(){
   const on=(!aud.paused&&!aud.ended)||micStream;
   if(!on||!an){if(audioLvl>=0){audioLvl=-1;sendRaw('m0');$('lvl').style.width='0'}return}
-  an.getFloatTimeDomainData(buf);let sum=0;for(let i=0;i<buf.length;i++)sum+=buf[i]*buf[i];
-  const rms=Math.sqrt(sum/buf.length);
-  const raw=Math.max(0,Math.min(100,(rms-(micStream?0.015:0.01))*(micStream?700:300)));
+  const useV=hasV&&!vaud.paused&&anV;
+  const rms=useV?rmsOf(anV):$('veu').checked?Math.max(0,rmsOf(anM)-0.9*rmsOf(anS)):rmsOf(an);
+  peak=Math.max(rms,peak*0.997,0.004);                 // auto-volum: s'adapta a si l'audio es fluix o fort
+  const gate=peak*0.18,sens=+$('sens').value/6;
+  const raw=Math.max(0,Math.min(100,(rms-gate)/(peak-gate)*100*sens));
   smooth=raw>smooth?raw:smooth*0.6+raw*0.4;
   const v=Math.round(smooth);audioLvl=v;$('lvl').style.width=v+'%';
   const now=performance.now();
@@ -301,22 +325,42 @@ function meter(){
 setInterval(meter,50);
 $('afile').addEventListener('change',e=>{
   const f=e.target.files[0];if(!f)return;
+  peak=0.004;
+  hasV=false;vaud.pause();vaud.removeAttribute('src');$('vname').textContent='Sense veu separada: la boca segueix tota la cançó.';
   ensureAC();
-  if(!elSrc){elSrc=ac.createMediaElementSource(aud);elSrc.connect(ac.destination);elSrc.connect(an)}
+  if(!elSrc){elSrc=ac.createMediaElementSource(aud);elSrc.connect(ac.destination);elSrc.connect(an);elSrc.connect(inV)}
   aud.src=URL.createObjectURL(f);aud.hidden=false;aud.play().catch(()=>{});
   log('Reproduint: '+f.name,'sys');
 });
 aud.addEventListener('play',ensureAC);
+/* Veu separada: sona la cançó, però la boca segueix només aquest fitxer (que no se sent) */
+const vaud=new Audio();let vSrc=null,anV=null,hasV=false;
+function syncV(){if(hasV)try{vaud.currentTime=aud.currentTime}catch(e){}}
+$('vfile').addEventListener('change',e=>{
+  const f=e.target.files[0];if(!f)return;
+  ensureAC();
+  if(!vSrc){vSrc=ac.createMediaElementSource(vaud);anV=ac.createAnalyser();anV.fftSize=1024;vSrc.connect(anV)}
+  vaud.src=URL.createObjectURL(f);hasV=true;peak=0.004;
+  $('vname').textContent='Veu: '+f.name+' (la boca seguirà només la veu)';
+  if(!aud.paused){syncV();vaud.play().catch(()=>{})}
+});
+aud.addEventListener('play',()=>{if(hasV){syncV();vaud.play().catch(()=>{})}});
+aud.addEventListener('pause',()=>vaud.pause());
+aud.addEventListener('ended',()=>vaud.pause());
+aud.addEventListener('seeked',syncV);
+aud.addEventListener('ratechange',()=>{vaud.playbackRate=aud.playbackRate});
+setInterval(()=>{if(hasV&&!aud.paused&&Math.abs(vaud.currentTime-aud.currentTime)>0.12)syncV()},1000);
 $('mic').addEventListener('click',async()=>{
   if(micStream){micStream.getTracks().forEach(t=>t.stop());micSrc&&micSrc.disconnect();micStream=null;$('mic').classList.remove('live');$('mic').textContent='👂 Escoltar el so del voltant (per a YouTube)';return}
   try{
     ensureAC();
     micStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
-    micSrc=ac.createMediaStreamSource(micStream);micSrc.connect(an);
+    micSrc=ac.createMediaStreamSource(micStream);micSrc.connect(an);micSrc.connect(inV);
     $('mic').classList.add('live');$('mic').textContent='■ Deixar d\'escoltar';
     log('Escoltant: posa el YouTube a sonar a prop del mòbil','sys');
   }catch(e){micStream=null;log('No puc fer servir el micròfon aquí ('+e.message+')','sys')}
 });
+$('veu').addEventListener('change',()=>{peak=0.004});
 $('tors').addEventListener('change',e=>{torsFree=e.target.checked;send(torsFree?'tors_on':'tors_off');if(!torsFree)target.torso=100});
 
 requestAnimationFrame(tick);
@@ -343,6 +387,8 @@ log('Hola! Sóc l\'Udolf. Prem "Parlar" o un botó d\'ordre.','sys');
 .aud h2{font-size:20px;margin:0}
 .filebtn{background:var(--on);color:#18302e;border-radius:14px;padding:12px;text-align:center;cursor:pointer;margin:0}
 .aud audio{width:100%}
+.filebtn.alt{background:transparent;color:var(--on);border:2px dashed var(--on)}
+.vn{margin:0;font-size:14px;opacity:.85}
 #mic{background:transparent;color:var(--on);border:2px solid var(--on);padding:10px}
 #mic.live{background:#e2655a;border-color:#e2655a}
 .meter{height:10px;background:#0c2927;border-radius:6px;overflow:hidden}
