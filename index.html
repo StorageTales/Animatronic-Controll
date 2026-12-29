@@ -248,7 +248,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
 <div class="field"><label for="pNom" class="lab">Nom</label><input id="pNom" value="Udolf" autocomplete="off"></div>
 <div class="field"><label for="pPers" class="lab">Personalitat</label><textarea id="pPers" placeholder="Com és? Per exemple: tímid però molt curiós, fa acudits dolents i li encanta el pa."></textarea></div>
 <div class="field"><label for="pHist" class="lab">Història (backstory)</label><textarea id="pHist" placeholder="D'on ve, què li ha passat, què vol..."></textarea></div>
-<div class="field"><label for="pHola" class="lab">Primera frase</label><input id="pHola" placeholder="Hola! Sóc l'Udolf. Qui ets tu?"></div>
+<div class="field gemini"><label for="pHola" class="lab">Primera frase</label><input id="pHola" placeholder="Hola! Sóc l'Udolf. Qui ets tu?"></div>
 <div class="grid2" style="gap:14px">
 <div class="field eleven"><label for="pVeu" class="lab">Veu d'ElevenLabs</label><select id="pVeu"></select></div>
 <div class="field gemini"><label for="gVeu" class="lab">Veu de Gemini</label><select id="gVeu"></select></div>
@@ -272,8 +272,9 @@ footer .wrap{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
 <details class="eleven" id="cfgE" style="margin-top:28px">
 <summary class="lab" style="cursor:pointer;padding:10px 0">Configuració d'ElevenLabs</summary>
 <div class="field" style="margin-top:12px"><label for="agent" class="lab">ID de l'agent</label><input id="agent" placeholder="agent_..." autocomplete="off"></div>
-<p class="small">1. A l'agent, a la pestanya <i>Security</i>, activa els <i>overrides</i> de <b>System prompt</b>, <b>First message</b>, <b>Language</b> i <b>Voice</b>. Si en falta algun, ElevenLabs talla la connexió.</p>
-<p class="small" style="margin-top:8px">2. Perquè parli en català, tria la veu de l'agent i posa <i>TTS model family</i> a <b>V4 Turbo</b>. Després prem <b>Publish</b>.</p>
+<p class="small">Ja hi ha posat l'agent de l'Udolf. Només cal canviar-lo si en fas un altre.</p>
+<p class="small" style="margin-top:8px">1. A <i>Agent settings</i> → <i>Overrides</i> han d'estar activats <b>Agent language</b>, <b>System prompt</b> i <b>Voice</b>.</p>
+<p class="small" style="margin-top:8px">2. La primera frase s'escriu a ElevenLabs: <i>Agent</i> → <b>First message</b>. Després prem <b>Publish</b>.</p>
 <p class="small" style="margin-top:8px">3. Opcional, perquè es mogui quan li ho demanis: a <i>Tools</i> → <i>Add Tool</i>, tipus <b>Client</b>, nom <code>moure</code>, amb un paràmetre de text (String) que es digui <code>ordre</code>. Les ordres són:</p>
 <ul class="tools" id="tools"></ul>
 </details>
@@ -360,7 +361,9 @@ $('ble').addEventListener('click',async()=>{
 });
 
 /* Veu amb ElevenLabs */
+const AGENT_DEF='agent_0101mb1pg1gfer3sz13ymn7hncdv'; // l'agent "Udolf" d'ElevenLabs; la web el fa servir sempre si no se n'escriu un altre
 try{$('agent').value=localStorage.getItem('udolf_agent')||''}catch(e){}
+if(!$('agent').value)$('agent').value=AGENT_DEF;
 $('agent').addEventListener('change',()=>{try{localStorage.setItem('udolf_agent',$('agent').value.trim())}catch(e){}});
 let conv=null,speaking=0;
 function setVoz(on,txt){$('dVoz').classList.toggle('ok',on);$('tVoz').textContent='Veu · '+txt;$('talk').classList.toggle('live',on);$('talk').textContent=on?'■ Acabar la conversa':"Parlar amb l'Udolf"}
@@ -387,7 +390,7 @@ $('talk').addEventListener('click',async()=>{
     if(!key){$('cfgG').open=true;log('Falta la clau de Gemini: enganxa-la a "Configuració de Gemini". Mentrestant, una conversa d\'exemple.','sys');demo();return}
     startGemini(key);return;
   }
-  const id=$('agent').value.trim();
+  const id=$('agent').value.trim()||AGENT_DEF;
   if(!id){$('cfgE').open=true;log('Falta l\'ID de l\'agent: enganxa\'l a "Configuració d\'ElevenLabs". Mentrestant, una conversa d\'exemple.','sys');demo();return}
   starting=true;
   try{
@@ -409,7 +412,7 @@ $('talk').addEventListener('click',async()=>{
 let starting=false;
 function talkErr(m){
   m=m||'error desconegut';let q='';
-  if(/override/i.test(m))q=" → Activa els overrides a la pestanya Security de l'agent.";
+  if(/override/i.test(m))q=' → Activa els overrides a Agent settings, a ElevenLabs, i prem Publish.';
   else if(/api.?key|unauthenticated|permission|credential/i.test(m))q=' → Revisa que hagis copiat bé la clau o l\'ID a la configuració.';
   else if(/quota|exhausted|rate.?limit/i.test(m))q=' → Has arribat al límit del teu pla. Torna-ho a provar més tard o demà, o canvia d\'IA.';
   else if(/verif/i.test(m))q=' → Google vol verificar el teu projecte: entra a aistudio.google.com i segueix els passos.';
@@ -603,7 +606,7 @@ const VEUS=[['','Veu de l\'agent (la que tingui a ElevenLabs)'],['JBFqnCBsd6RMkj
 $('pVeu').innerHTML=VEUS.map(([v,n])=>`<option value="${v}">${n}</option>`).join('');
 const PF=['pNom','pPers','pHist','pHola','pVeu','pLang','pVeuId','pMotor','gVeu','gTo','gKey'];
 $('gVeu').innerHTML=GVEUS.map(([v,n])=>`<option value="${v}">${n}</option>`).join('');
-if($('agent').value)$('pMotor').value='eleven'; // qui ja tenia ElevenLabs configurat, s'hi queda
+$('pMotor').value='eleven';$('pLang').value='en'; // per defecte, ElevenLabs en anglès
 const PDEF={pPers:"Ets tímid però molt curiós. Fas acudits dolents, t'encanta el pa i et poses nerviós quan et miren massa estona.",pHist:"Ets un titella animatrònic fet a mà per un estudiant d'animació. Vas néixer en un fitxer de Blender i ara vius en una taula plena de cables.",pHola:"Hola! Sóc l'Udolf. Qui ets tu?"};
 PF.forEach(k=>{try{const v=localStorage.getItem('udolf_'+k);if(v!==null)$(k).value=v;else if(PDEF[k])$(k).value=PDEF[k]}catch(e){}
   $(k).addEventListener('input',()=>{try{localStorage.setItem('udolf_'+k,$(k).value)}catch(e){};showMotor()})});
@@ -620,9 +623,9 @@ function buildPrompt(){
   return {prompt,lang,idi,hola:$('pHola').value.trim()};
 }
 function buildOverrides(){
-  const {prompt,lang,hola}=buildPrompt();
+  const {prompt,lang}=buildPrompt();
   const o={agent:{prompt:{prompt},language:lang}};
-  if(hola)o.agent.firstMessage=hola;
+  // la primera frase s'escriu a l'agent: canviar-la des d'aquí és de pagament i talla la connexió
   const vid=$('pVeu').value==='custom'?$('pVeuId').value.trim():$('pVeu').value;
   if(vid)o.tts={voiceId:vid};
   return o;
