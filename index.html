@@ -227,6 +227,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
 <label for="vfile" class="filebtn row"><span class="lab">B</span><span class="nm">Triar la veu sola de la cançó</span><span class="go">Opcional</span></label>
 <input type="file" id="vfile" accept="audio/*,video/*" hidden>
 <p class="vn" id="vname">Sense veu separada: la boca segueix tota la cançó.</p>
+<label class="tog" for="mix">Què sents <select id="mix" style="flex:1;width:auto;padding:8px 10px"><option value="m">Només la cançó</option><option value="mv">La cançó + la veu de l'Udolf</option><option value="v">Només la veu de l'Udolf</option></select></label>
 <audio id="aud" controls hidden></audio>
 </div>
 <div>
@@ -457,9 +458,9 @@ setInterval(meter,50);
 $('afile').addEventListener('change',e=>{const f=e.target.files[0];if(f)loadSong(f)});
 function loadSong(f){
   peak=0.004;
-  hasV=false;vaud.pause();vaud.removeAttribute('src');$('vname').textContent='Sense veu separada: la boca segueix tota la cançó.';
+  hasV=false;vaud.pause();if(gM)gM.gain.value=1;vaud.removeAttribute('src');$('vname').textContent='Sense veu separada: la boca segueix tota la cançó.';
   ensureAC();
-  if(!elSrc){elSrc=ac.createMediaElementSource(aud);elSrc.connect(ac.destination);elSrc.connect(an);elSrc.connect(inV)}
+  if(!elSrc){elSrc=ac.createMediaElementSource(aud);gM=ac.createGain();elSrc.connect(gM);gM.connect(ac.destination);applyMix();elSrc.connect(an);elSrc.connect(inV)}
   aud.src=URL.createObjectURL(f);aud.hidden=false;aud.play().catch(()=>{});
   log('Reproduint: '+f.name,'sys');
 }
@@ -552,14 +553,17 @@ self.onmessage=async e=>{
     post('done',{out});
   }catch(err){proc=null;post('err',{msg:err.message||String(err)})}
 };`;
+let gM=null,gV=null;
+function applyMix(){const m=$('mix').value;if(gM)gM.gain.value=m==='v'&&hasV?0:1;if(gV)gV.gain.value=m==='m'?0:1}
+$('mix').addEventListener('change',applyMix);
 let sepW=null,sepFile=null,sepUrl=null,sepBusy=false;
 function smsg(t){$('smsg').textContent=t}
 function vmsg(t){$('vname').textContent=t}
 function prog(p){$('prog').classList.toggle('on',p!=null);$('progi').style.width=((p||0)*100)+'%'}
 function setVocals(url,msg){
   ensureAC();
-  if(!vSrc){vSrc=ac.createMediaElementSource(vaud);anV=ac.createAnalyser();anV.fftSize=1024;vSrc.connect(anV)}
-  vaud.src=url;hasV=true;peak=0.004;vmsg(msg);
+  if(!vSrc){vSrc=ac.createMediaElementSource(vaud);anV=ac.createAnalyser();anV.fftSize=1024;vSrc.connect(anV);gV=ac.createGain();vSrc.connect(gV);gV.connect(ac.destination);applyMix()}
+  vaud.src=url;hasV=true;peak=0.004;vmsg(msg);applyMix();
   if(!aud.paused){syncV();vaud.play().catch(()=>{})}
 }
 function wavMono(x,sr){
