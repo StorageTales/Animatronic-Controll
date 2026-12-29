@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Udolf control</title>
-<meta name="claude:search" content="Una app web fosca i minimalista per controlar l'animatrònic Udolf des del mòbil. Té quatre seccions numerades: control (connexió Bluetooth, ordres com ballar o saludar, servos en directe i un dibuix animat), cantar (una eina crea un àudio nou amb només la veu del cantant; després sona la cançó sencera i la boca segueix només la veu), parlar (personalitat, història i veu de l'Udolf amb una IA de veu i micròfon) i un minijoc de córrer. Inclou renders 3D del model.">
+<meta name="claude:search" content="Una app web fosca i minimalista per controlar l'animatrònic Udolf des del mòbil. Té quatre seccions numerades: control (connexió Bluetooth, ordres com ballar o saludar, servos en directe i un dibuix animat), cantar (una eina crea un àudio nou amb només la veu del cantant; després sona la cançó sencera i la boca segueix només la veu), parlar (personalitat, història i veu de l'Udolf amb Gemini o ElevenLabs i el micròfon) i un minijoc de córrer. Inclou renders 3D del model.">
 <meta name="theme-color" content="#070706">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
@@ -93,7 +93,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .servo b{text-align:right;font:400 12px var(--mono);color:var(--mute)}
 /* forms */
 label{display:block;margin:0 0 8px}
-input[type=text],input:not([type]),textarea,select{font:inherit;font-size:16px;width:100%;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:#0a0a09;color:var(--ink)}
+input[type=text],input[type=password],input:not([type]),textarea,select{font:inherit;font-size:16px;width:100%;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:#0a0a09;color:var(--ink)}
 textarea{min-height:120px;resize:vertical;line-height:1.5}
 .field{margin-bottom:18px}
 .small{font-size:13px;color:var(--mute)}
@@ -250,20 +250,31 @@ footer .wrap{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
 <div class="field"><label for="pHist" class="lab">Història (backstory)</label><textarea id="pHist" placeholder="D'on ve, què li ha passat, què vol..."></textarea></div>
 <div class="field"><label for="pHola" class="lab">Primera frase</label><input id="pHola" placeholder="Hola! Sóc l'Udolf. Qui ets tu?"></div>
 <div class="grid2" style="gap:14px">
-<div class="field"><label for="pVeu" class="lab">Veu</label><select id="pVeu"></select></div>
+<div class="field eleven"><label for="pVeu" class="lab">Veu d'ElevenLabs</label><select id="pVeu"></select></div>
+<div class="field gemini"><label for="gVeu" class="lab">Veu de Gemini</label><select id="gVeu"></select></div>
 <div class="field"><label for="pLang" class="lab">Idioma</label><select id="pLang"><option value="ca">Català</option><option value="es">Castellà</option><option value="en">Anglès</option></select></div>
 </div>
-<div class="field" id="customBox" hidden><label for="pVeuId" class="lab">ID d'una veu teva d'ElevenLabs</label><input id="pVeuId" placeholder="p. ex. la veu que facis a Voice Design" autocomplete="off"></div>
+<div class="field gemini"><label for="gTo" class="lab">Com sona (opcional)</label><input id="gTo" placeholder="p. ex. veu d'avi rondinaire, ronca i lenta" autocomplete="off"></div>
+<div class="field eleven" id="customBox" hidden><label for="pVeuId" class="lab">ID d'una veu teva d'ElevenLabs</label><input id="pVeuId" placeholder="p. ex. la veu que facis a Voice Design" autocomplete="off"></div>
 <p class="small">Es desa només en aquest mòbil.</p>
 </div>
 <div>
+<div class="field"><label for="pMotor" class="lab">Amb quina IA parla</label><select id="pMotor"><option value="gemini">Gemini · gratis, per a les proves</option><option value="eleven">ElevenLabs · veus amb més caràcter</option></select></div>
 <button id="talk" class="pri big" style="width:100%">Parlar amb l'Udolf</button>
 <ul id="log" style="margin-top:20px"></ul>
-<details style="margin-top:28px">
+<details class="gemini" id="cfgG" style="margin-top:28px">
+<summary class="lab" style="cursor:pointer;padding:10px 0">Configuració de Gemini</summary>
+<div class="field" style="margin-top:12px"><label for="gKey" class="lab">Clau de Gemini (API key)</label><input id="gKey" type="password" placeholder="Enganxa-la aquí" autocomplete="new-password"></div>
+<p class="small">1. Entra a <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> amb el teu compte de Google i prem <b>Create API key</b>.</p>
+<p class="small" style="margin-top:8px">2. Copia la clau i enganxa-la aquí. Es desa només en aquest mòbil. És com una contrasenya: no la posis mai al GitHub.</p>
+<label class="tog" style="margin-top:10px"><input type="checkbox" id="gInt"> El puc interrompre mentre parla (millor amb auriculars)</label>
+</details>
+<details class="eleven" id="cfgE" style="margin-top:28px">
 <summary class="lab" style="cursor:pointer;padding:10px 0">Configuració d'ElevenLabs</summary>
 <div class="field" style="margin-top:12px"><label for="agent" class="lab">ID de l'agent</label><input id="agent" placeholder="agent_..." autocomplete="off"></div>
-<p class="small">1. A ElevenLabs → Agents, obre l'agent → <i>Security</i> i activa els <i>overrides</i> de <b>System prompt</b>, <b>First message</b>, <b>Language</b> i <b>Voice</b>. Si no, ElevenLabs ignora la personalitat i la veu d'aquí.</p>
-<p class="small" style="margin-top:8px">2. A <i>Tools</i> → <i>Client tool</i>, crea una eina per a cada ordre amb aquests noms:</p>
+<p class="small">1. A l'agent, a la pestanya <i>Security</i>, activa els <i>overrides</i> de <b>System prompt</b>, <b>First message</b>, <b>Language</b> i <b>Voice</b>. Si en falta algun, ElevenLabs talla la connexió.</p>
+<p class="small" style="margin-top:8px">2. Perquè parli en català, tria la veu de l'agent i posa <i>TTS model family</i> a <b>V4 Turbo</b>. Després prem <b>Publish</b>.</p>
+<p class="small" style="margin-top:8px">3. Opcional, perquè es mogui quan li ho demanis: a <i>Tools</i> → <i>Add Tool</i>, tipus <b>Client</b>, nom <code>moure</code>, amb un paràmetre de text (String) que es digui <code>ordre</code>. Les ordres són:</p>
 <ul class="tools" id="tools"></ul>
 </details>
 </div>
@@ -367,26 +378,43 @@ function demo(){
   demoT.push(setTimeout(()=>setVoz(false,'off'),t));
 }
 $('talk').addEventListener('click',async()=>{
+  if(starting)return;
   if(conv){await conv.endSession();return}
   if(demoT.length&&$('talk').classList.contains('live')){demoT.forEach(clearTimeout);demoT=[];speaking=0;setVoz(false,'off');return}
   demoT=[];
+  if($('pMotor').value==='gemini'){
+    const key=$('gKey').value.trim();
+    if(!key){$('cfgG').open=true;log('Falta la clau de Gemini: enganxa-la a "Configuració de Gemini". Mentrestant, una conversa d\'exemple.','sys');demo();return}
+    startGemini(key);return;
+  }
   const id=$('agent').value.trim();
-  if(!id){demo();return}
+  if(!id){$('cfgE').open=true;log('Falta l\'ID de l\'agent: enganxa\'l a "Configuració d\'ElevenLabs". Mentrestant, una conversa d\'exemple.','sys');demo();return}
+  starting=true;
   try{
     setVoz(true,'connectant…');
-    await navigator.mediaDevices.getUserMedia({audio:true});
+    const mic=await navigator.mediaDevices.getUserMedia({audio:true});mic.getTracks().forEach(t=>t.stop()); // només per demanar permís
     await loadSdk();
-    const tools={};Object.keys(CMDS).forEach(k=>tools[k]=()=>play(k));
+    const tools={moure:({ordre}={})=>play(String(ordre||'').trim().toLowerCase())};Object.keys(CMDS).forEach(k=>tools[k]=()=>play(k));
     conv=await ElevenLabsClient.Conversation.startSession({
       agentId:id,clientTools:tools,overrides:buildOverrides(),
       onConnect:()=>setVoz(true,'escoltant'),
-      onDisconnect:()=>{conv=null;speaking=0;setVoz(false,'off')},
+      onDisconnect:d=>{conv=null;speaking=0;setVoz(false,'off');send('calla');if(d&&d.reason==='error')talkErr(d.closeReason||d.message);else log('Conversa acabada','sys')},
       onError:e=>log('Error: '+e,'sys'),
       onModeChange:({mode})=>{speaking=mode==='speaking';setVoz(true,speaking?'parlant':'escoltant');send(speaking?'parla':'calla')},
       onMessage:({message,source})=>{if(source==='user')log('Tu: '+message,'me');else{log('Udolf: '+message);say(message)}}
     });
-  }catch(e){setVoz(false,'off');log('No s\'ha pogut començar ('+e.message+'). Fem el mode demo.','sys');demo()}
+  }catch(e){setVoz(false,'off');conv=null;speaking=0;talkErr(e.name==='NotAllowedError'?'no tinc permís per fer servir el micròfon':e.message)}
+  starting=false;
 });
+let starting=false;
+function talkErr(m){
+  m=m||'error desconegut';let q='';
+  if(/override/i.test(m))q=" → Activa els overrides a la pestanya Security de l'agent.";
+  else if(/api.?key|unauthenticated|permission|credential/i.test(m))q=' → Revisa que hagis copiat bé la clau o l\'ID a la configuració.';
+  else if(/quota|exhausted|rate.?limit/i.test(m))q=' → Has arribat al límit del teu pla. Torna-ho a provar més tard o demà, o canvia d\'IA.';
+  else if(/verif/i.test(m))q=' → Google vol verificar el teu projecte: entra a aistudio.google.com i segueix els passos.';
+  log('No puc parlar: '+m+q,'sys');
+}
 
 document.addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(b)play(b.dataset.c)});
 
@@ -495,20 +523,106 @@ $('tors').addEventListener('change',e=>{torsFree=e.target.checked;send(torsFree?
 
 requestAnimationFrame(tick);
 log('Hola! Sóc l\'Udolf. Prem "Parlar" o un botó d\'ordre.','sys');
+/* ---------- Gemini Live (gratis): micròfon -> WebSocket -> veu i boca ---------- */
+const GMODEL='gemini-live-1';
+const GURL='wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=';
+const GVEUS=[['Algenib','Algenib · ronca'],['Gacrux','Gacrux · madura'],['Fenrir','Fenrir · excitable'],['Puck','Puck · animada'],['Sadachbia','Sadachbia · viva'],['Enceladus','Enceladus · amb aire'],['Zubenelgenubi','Zubenelgenubi · informal'],['Charon','Charon · narrador'],['Sulafat','Sulafat · càlida'],['Leda','Leda · jove'],['Laomedeia','Laomedeia · alegre'],['Achernar','Achernar · suau']];
+const MICW=`registerProcessor('mic',class extends AudioWorkletProcessor{constructor(){super();this.b=new Int16Array(1024);this.n=0}process(i){const c=i[0][0];if(c)for(let k=0;k<c.length;k++){this.b[this.n++]=Math.max(-1,Math.min(1,c[k]))*32767;if(this.n===1024){this.port.postMessage(this.b.slice());this.n=0}}return true}})`;
+const b64=a=>btoa(String.fromCharCode(...new Uint8Array(a.buffer)));
+function startGemini(key){
+  const {prompt,hola,idi}=buildPrompt(),to=$('gTo').value.trim();
+  ensureAC();
+  const out=ac.createAnalyser();out.fftSize=1024;out.connect(ac.destination);
+  const nodes=new Set();let ws=null,mic=null,ictx=null,next=0,done=false,ready=false,tu='',ud='',quietT=0,mutedTill=0;
+  const setSp=on=>{clearTimeout(quietT);if(on===!!speaking)return;speaking=on;if(!on)mutedTill=performance.now()+300;setVoz(true,on?'parlant':'escoltant');send(on?'parla':'calla')};
+  const flushTu=()=>{if(tu.trim())log('Tu: '+tu.trim(),'me');tu=''};
+  const flushUd=()=>{if(ud.trim())log('Udolf: '+ud.trim());ud=''};
+  const hush=()=>{nodes.forEach(n=>{n.onended=null;try{n.stop()}catch(e){}});nodes.clear();next=0;setSp(false)};
+  const put=o=>{if(ws&&ws.readyState===1)ws.send(JSON.stringify(o))};
+  function finish(err,avis){
+    if(done)return;done=true;hush();flushTu();flushUd();
+    if(mic)mic.getTracks().forEach(t=>t.stop());if(ictx)ictx.close().catch(()=>{});out.disconnect();
+    if(ws&&ws.readyState<2)ws.close();
+    conv=null;speaking=0;setVoz(false,'off');
+    if(err)talkErr(err);else log(avis||'Conversa acabada','sys');
+  }
+  function audio(d,mime){
+    const s=atob(d),n=s.length>>1;if(!n)return;
+    const rate=+((/rate=(\d+)/.exec(mime||'')||[])[1])||24000,buf=ac.createBuffer(1,n,rate),ch=buf.getChannelData(0);
+    for(let i=0;i<n;i++){let v=s.charCodeAt(2*i)|s.charCodeAt(2*i+1)<<8;if(v>32767)v-=65536;ch[i]=v/32768}
+    const src=ac.createBufferSource();src.buffer=buf;src.connect(out);
+    const t=Math.max(ac.currentTime+.08,next);src.start(t);next=t+buf.duration;nodes.add(src);setSp(true);
+    src.onended=()=>{nodes.delete(src);if(!nodes.size){clearTimeout(quietT);quietT=setTimeout(()=>setSp(false),250)}};
+  }
+  async function micOn(){
+    const url=URL.createObjectURL(new Blob([MICW],{type:'text/javascript'}));
+    ictx=new AudioContext({sampleRate:16000});await ictx.audioWorklet.addModule(url);URL.revokeObjectURL(url);if(done)return;
+    const w=new AudioWorkletNode(ictx,'mic');ictx.createMediaStreamSource(mic).connect(w);
+    const mime='audio/pcm;rate='+ictx.sampleRate;
+    w.port.onmessage=({data})=>{
+      // mentre l'Udolf parla enviem silenci, perquè no se senti a si mateix ni els motors
+      if(!$('gInt').checked&&(speaking||performance.now()<mutedTill))data=new Int16Array(data.length);
+      put({realtimeInput:{audio:{data:b64(data),mimeType:mime}}});
+    };
+  }
+  function onMsg(m){
+    if(m.setupComplete){
+      ready=true;setVoz(true,'escoltant');log('Connectat a Gemini. Ja hi pots parlar!','sys');
+      micOn().catch(e=>finish('el micròfon no arrenca ('+e.message+')'));
+      if(hola)put({realtimeInput:{text:`(La conversa comença ara. Saluda en ${idi} amb aquesta idea: "${hola}")`}});
+    }
+    const c=m.serverContent;
+    if(c){
+      if(c.inputTranscription&&c.inputTranscription.text)tu+=c.inputTranscription.text;
+      if(c.interrupted){hush();flushUd()}
+      if(c.outputTranscription&&c.outputTranscription.text){flushTu();ud+=c.outputTranscription.text;say(ud.trim())}
+      ((c.modelTurn&&c.modelTurn.parts)||[]).forEach(p=>{if(p.inlineData&&p.inlineData.data)audio(p.inlineData.data,p.inlineData.mimeType)});
+      if(c.turnComplete){flushTu();flushUd()}
+    }
+    if(m.toolCall)put({toolResponse:{functionResponses:(m.toolCall.functionCalls||[]).map(f=>({id:f.id,name:f.name,response:{result:play(String((f.args||{}).ordre||'').trim().toLowerCase())},scheduling:'SILENT'}))}});
+  }
+  conv={endSession:async()=>finish(),getOutputVolume:()=>rmsOf(out)};
+  setVoz(true,'connectant…');
+  (async()=>{
+    mic=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
+    if(done){mic.getTracks().forEach(t=>t.stop());return}
+    ws=new WebSocket(GURL+encodeURIComponent(key));ws.binaryType='arraybuffer';
+    const late=setTimeout(()=>{if(!ready)finish('Gemini no respon')},15000);
+    ws.onopen=()=>put({setup:{model:'models/'+GMODEL,
+      generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:$('gVeu').value}}}},
+      systemInstruction:{role:'user',parts:[{text:prompt+(to?`\n\nCom sona la teva veu: ${to}. Mantén sempre aquesta manera de parlar.`:'')}]},
+      tools:[{functionDeclarations:[{name:'moure',description:"Mou el cos de l'Udolf. Fes-la servir quan et demanin un moviment o quan vulguis fer un gest.",behavior:'NON_BLOCKING',parameters:{type:'OBJECT',properties:{ordre:{type:'STRING',enum:Object.keys(CMDS)}},required:['ordre']}}]}],
+      inputAudioTranscription:{},outputAudioTranscription:{}}});
+    ws.onmessage=({data})=>{try{onMsg(JSON.parse(typeof data==='string'?data:new TextDecoder().decode(data)))}catch(e){log('Gemini: '+e.message,'sys')}};
+    ws.onclose=e=>{clearTimeout(late);if(ready&&(e.code===1000||/deadline|duration|go ?away/i.test(e.reason)))finish(null,'Google ha tancat la conversa. Torna a prémer el botó per continuar.');else finish(e.reason||'connexió tallada (codi '+e.code+')')};
+  })().catch(e=>finish(e.name==='NotAllowedError'?'no tinc permís per fer servir el micròfon':e.message));
+}
+
 /* ---------- Personalitat i veu ---------- */
 const VEUS=[['','Veu de l\'agent (la que tingui a ElevenLabs)'],['JBFqnCBsd6RMkjVDRZzb','George · home, càlid'],['N2lVS1w4EtoT3dr4eOWO','Callum · home, rogallós'],['IKne3meq5aSn9XLyUdCD','Charlie · home, jove'],['TX3LPaxmHKxFdv7VOQHJ','Liam · home, jove i enèrgic'],['nPczCjzI2devNBz1zQrb','Brian · home, greu'],['pqHfZKP75CVOyRvUyhD5','Bill · home, gran'],['SAz9YHcvj6GT2YYXdXww','River · neutra'],['EXAVITQu4vr4xnZDxMaL','Sarah · dona, suau'],['FGY2WhTYpPnrIDTdsKH5','Laura · dona, alegre'],['pFZP5JQG7iQjIQuC4Bku','Lily · dona, dolça'],['custom','Una veu meva (escriure l\'ID)']];
 $('pVeu').innerHTML=VEUS.map(([v,n])=>`<option value="${v}">${n}</option>`).join('');
-const PF=['pNom','pPers','pHist','pHola','pVeu','pLang','pVeuId'];
+const PF=['pNom','pPers','pHist','pHola','pVeu','pLang','pVeuId','pMotor','gVeu','gTo','gKey'];
+$('gVeu').innerHTML=GVEUS.map(([v,n])=>`<option value="${v}">${n}</option>`).join('');
+if($('agent').value)$('pMotor').value='eleven'; // qui ja tenia ElevenLabs configurat, s'hi queda
 const PDEF={pPers:"Ets tímid però molt curiós. Fas acudits dolents, t'encanta el pa i et poses nerviós quan et miren massa estona.",pHist:"Ets un titella animatrònic fet a mà per un estudiant d'animació. Vas néixer en un fitxer de Blender i ara vius en una taula plena de cables.",pHola:"Hola! Sóc l'Udolf. Qui ets tu?"};
 PF.forEach(k=>{try{const v=localStorage.getItem('udolf_'+k);if(v!==null)$(k).value=v;else if(PDEF[k])$(k).value=PDEF[k]}catch(e){}
-  $(k).addEventListener('input',()=>{try{localStorage.setItem('udolf_'+k,$(k).value)}catch(e){};if(k==='pVeu')$('customBox').hidden=$('pVeu').value!=='custom'})});
-$('customBox').hidden=$('pVeu').value!=='custom';
-function buildOverrides(){
+  $(k).addEventListener('input',()=>{try{localStorage.setItem('udolf_'+k,$(k).value)}catch(e){};showMotor()})});
+function showMotor(){
+  const g=$('pMotor').value==='gemini';
+  document.querySelectorAll('#parlar .gemini').forEach(e=>e.hidden=!g);document.querySelectorAll('#parlar .eleven').forEach(e=>e.hidden=g);
+  if(!g)$('customBox').hidden=$('pVeu').value!=='custom';
+}
+showMotor();
+function buildPrompt(){
   const nom=$('pNom').value.trim()||'Udolf',lang=$('pLang').value;
   const idi={ca:'català',es:'castellà',en:'anglès'}[lang];
-  const prompt=`Ets ${nom}, un titella animatrònic que pot parlar, moure els ulls, les parpelles, la boca i el tors.\n\nPersonalitat: ${$('pPers').value.trim()}\n\nLa teva història: ${$('pHist').value.trim()}\n\nParla sempre en ${idi}. Fes respostes curtes, de una o dues frases, perquè parles en veu alta. Mai diguis que ets una IA: ets ${nom}.\nQuan et demanin moure't, fes servir les eines: ${Object.keys(CMDS).join(', ')}.`;
+  const prompt=`Ets ${nom}, un titella animatrònic que pot parlar, moure els ulls, les parpelles, la boca i el tors.\n\nPersonalitat: ${$('pPers').value.trim()}\n\nLa teva història: ${$('pHist').value.trim()}\n\nParla sempre en ${idi}. Fes respostes curtes, de una o dues frases, perquè parles en veu alta. Mantén-te en el personatge.\nQuan et demanin moure't, fes servir l'eina moure, si la tens, amb una d'aquestes ordres: ${Object.keys(CMDS).join(', ')}. No diguis mai el nom de l'eina en veu alta.`;
+  return {prompt,lang,idi,hola:$('pHola').value.trim()};
+}
+function buildOverrides(){
+  const {prompt,lang,hola}=buildPrompt();
   const o={agent:{prompt:{prompt},language:lang}};
-  const hola=$('pHola').value.trim();if(hola)o.agent.firstMessage=hola;
+  if(hola)o.agent.firstMessage=hola;
   const vid=$('pVeu').value==='custom'?$('pVeuId').value.trim():$('pVeu').value;
   if(vid)o.tts={voiceId:vid};
   return o;
