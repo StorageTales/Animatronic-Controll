@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Udolf control</title>
-<meta name="claude:search" content="Una app web fosca i minimalista per controlar l'animatrònic Udolf des del mòbil. Té quatre seccions numerades: control (connexió Bluetooth, ordres com ballar o saludar, servos en directe i un dibuix animat), cantar (puja una cançó, se separa la veu automàticament i la boca la segueix mentre sona la música), parlar (personalitat, història i veu de l'Udolf amb una IA de veu i micròfon) i un minijoc de córrer. Inclou renders 3D del model.">
+<meta name="claude:search" content="Una app web fosca i minimalista per controlar l'animatrònic Udolf des del mòbil. Té quatre seccions numerades: control (connexió Bluetooth, ordres com ballar o saludar, servos en directe i un dibuix animat), cantar (una eina crea un àudio nou amb només la veu del cantant; després sona la cançó sencera i la boca segueix només la veu), parlar (personalitat, història i veu de l'Udolf amb una IA de veu i micròfon) i un minijoc de córrer. Inclou renders 3D del model.">
 <meta name="theme-color" content="#070706">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
@@ -210,12 +210,23 @@ footer .wrap{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
 <div class="sechead"><span class="num">02</span><h2>Cantar</h2><p>Puja una cançó: tu sentiràs tota la música, i la boca de l'Udolf seguirà només la veu del cantant.</p></div>
 <div class="grid2 aud">
 <div>
-<label for="afile" class="filebtn row"><span class="lab">A</span><span class="nm">Triar una cançó o vídeo</span><span class="go">Pujar ↑</span></label>
+<div class="card" style="margin-bottom:28px">
+<span class="lab">Pas 1 · Treure la veu d'una cançó</span>
+<label for="sfile" class="filebtn row" style="margin-top:12px"><span class="lab">01</span><span class="nm">Triar la cançó per separar</span><span class="go">Pujar ↑</span></label>
+<input type="file" id="sfile" accept="audio/*,video/*" hidden>
+<p class="vn" id="smsg">Es crea un àudio nou amb només el cantant. Tarda uns minuts; mentrestant pots fer servir la resta de la web.</p>
+<div class="prog" id="prog"><i id="progi"></i></div>
+<div id="sres" hidden style="margin-top:14px">
+<audio id="sprev" controls style="width:100%;filter:invert(.92) hue-rotate(180deg);opacity:.8"></audio>
+<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px"><button id="suse" class="pri">Fer-la cantar ara</button><a id="sdl" download="veu.wav" class="pri" style="display:inline-flex;align-items:center;min-height:44px;padding:10px 20px;border:1px solid var(--line);border-radius:99px;text-decoration:none">Descarregar la veu</a></div>
+</div>
+</div>
+<span class="lab">Pas 2 · Cantar</span>
+<label for="afile" class="filebtn row" style="margin-top:12px"><span class="lab">A</span><span class="nm">Triar la cançó (amb música)</span><span class="go">Pujar ↑</span></label>
 <input type="file" id="afile" accept="audio/*,video/*" hidden>
-<label class="tog"><input type="checkbox" id="auto" checked> Separar la veu automàticament</label>
-<div id="sepbox"><p class="vn" id="vname">Sense veu separada: la boca segueix tota la cançó.</p><div class="prog" id="prog"><i id="progi"></i></div></div>
-<label for="vfile" class="filebtn row" style="margin-top:14px"><span class="lab">B</span><span class="nm">O afegir la veu separada a mà</span><span class="go">Opcional</span></label>
+<label for="vfile" class="filebtn row"><span class="lab">B</span><span class="nm">Triar la veu sola de la cançó</span><span class="go">Opcional</span></label>
 <input type="file" id="vfile" accept="audio/*,video/*" hidden>
+<p class="vn" id="vname">Sense veu separada: la boca segueix tota la cançó.</p>
 <audio id="aud" controls hidden></audio>
 </div>
 <div>
@@ -379,7 +390,7 @@ $('talk').addEventListener('click',async()=>{
 document.addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(b)play(b.dataset.c)});
 
 /* Moviments automàtics + dibuix */
-const BOCA_MAX=0.5; // obertura màxima de la boca: 50/100
+const BOCA_MAX=1; // obertura màxima de la boca (1 = fins a 100°)
 let nextLook=0,nextBlink=0,blinkEnd=0,nextTorso=0,torsFree=true,audioLvl=-1;
 function idle(now){
   if(!busy&&now>nextLook){target.ex=60+Math.random()*60;target.ey=75+Math.random()*30;nextLook=now+1200+Math.random()*2500}
@@ -398,7 +409,7 @@ function draw(){
   E('armL').setAttribute('transform',`rotate(${pos.arms*0.9} 110 235)`);
   E('armR').setAttribute('transform',`rotate(${-pos.arms*0.3} 290 235)`);
   E('torso').setAttribute('transform',`rotate(${(100-pos.torso)*0.15} 200 360)`);
-  S.forEach(([k])=>{const v=Math.round(k==='lid'&&performance.now()<blinkEnd?100:pos[k]);E('b_'+k).style.width=(v/180*100)+'%';E('v_'+k).textContent=(k==='mouth'?Math.round(20+v*.75):v)+'°'});
+  S.forEach(([k])=>{const v=Math.round(k==='lid'&&performance.now()<blinkEnd?100:pos[k]);E('b_'+k).style.width=(v/180*100)+'%';E('v_'+k).textContent=(k==='mouth'?Math.round(65+v*.875):v)+'°'});
 }
 function tick(now){
   idle(now);
@@ -443,16 +454,15 @@ function meter(){
   if(Math.abs(v-lastSent)>=4||now-lastT>250){lastSent=v;lastT=now;sendRaw('m'+v)}
 }
 setInterval(meter,50);
-$('afile').addEventListener('change',e=>{
-  const f=e.target.files[0];if(!f)return;
+$('afile').addEventListener('change',e=>{const f=e.target.files[0];if(f)loadSong(f)});
+function loadSong(f){
   peak=0.004;
   hasV=false;vaud.pause();vaud.removeAttribute('src');$('vname').textContent='Sense veu separada: la boca segueix tota la cançó.';
   ensureAC();
   if(!elSrc){elSrc=ac.createMediaElementSource(aud);elSrc.connect(ac.destination);elSrc.connect(an);elSrc.connect(inV)}
   aud.src=URL.createObjectURL(f);aud.hidden=false;aud.play().catch(()=>{});
   log('Reproduint: '+f.name,'sys');
-  if($('auto').checked)autoSep(f);
-});
+}
 aud.addEventListener('play',ensureAC);
 /* Veu separada: sona la cançó, però la boca segueix només aquest fitxer (que no se sent) */
 const vaud=new Audio();let vSrc=null,anV=null,hasV=false;
@@ -461,7 +471,7 @@ $('vfile').addEventListener('change',e=>{
   const f=e.target.files[0];if(!f)return;
   ensureAC();
   if(!vSrc){vSrc=ac.createMediaElementSource(vaud);anV=ac.createAnalyser();anV.fftSize=1024;vSrc.connect(anV)}
-  sepJob++;setVocals(URL.createObjectURL(f),'Veu: '+f.name+' (la boca seguirà només la veu)');
+  setVocals(URL.createObjectURL(f),'Veu: '+f.name+' (la boca seguirà només la veu)');
 });
 aud.addEventListener('play',()=>{if(hasV){syncV();vaud.play().catch(()=>{})}});
 aud.addEventListener('pause',()=>vaud.pause());
@@ -503,10 +513,47 @@ function buildOverrides(){
   return o;
 }
 
-/* ---------- Separació automàtica de la veu (Demucs, dins del navegador) ---------- */
+/* ---------- Eina: treure la veu d'una cançó (Demucs, en segon pla perquè la web no es bloquegi) ---------- */
 const MODEL_URL='https://huggingface.co/timcsy/demucs-web-onnx/resolve/main/htdemucs_embedded.onnx';
 const ORT='https://cdn.jsdelivr.net/npm/onnxruntime-web@1.29.0/dist/';
-let demucs=null,sepJob=0;
+const DEMUCS='https://cdn.jsdelivr.net/npm/demucs-web@1.0.2/src/index.js';
+const WORKER=`
+let proc=null;
+const post=(t,x={})=>self.postMessage({t,...x});
+async function model(){
+  try{const c=await caches.open('udolf-model');const r=await c.match('${MODEL_URL}');if(r)return await r.arrayBuffer()}catch(e){}
+  const res=await fetch('${MODEL_URL}');if(!res.ok)throw new Error('no he pogut baixar el separador');
+  const tot=+res.headers.get('Content-Length')||172e6,rd=res.body.getReader(),ch=[];let n=0,last=0;
+  for(;;){const {done,value}=await rd.read();if(done)break;ch.push(value);n+=value.length;if(n-last>2e6){last=n;post('dl',{n,tot})}}
+  const blob=new Blob(ch);try{const c=await caches.open('udolf-model');await c.put('${MODEL_URL}',new Response(blob))}catch(e){}
+  return await blob.arrayBuffer();
+}
+self.onmessage=async e=>{
+  const {L,R}=e.data;
+  try{
+    if(!proc){
+      post('m',{msg:'Carregant el separador…'});
+      const ort=await import('${ORT}ort.webgpu.min.mjs');
+      ort.env.wasm.wasmPaths='${ORT}';if(!self.crossOriginIsolated)ort.env.wasm.numThreads=1;
+      const {DemucsProcessor}=await import('${DEMUCS}');
+      const buf=await model();
+      post('m',{msg:'Engegant el separador…'});
+      const p=new DemucsProcessor({ort,onProgress:({progress})=>post('p',{p:progress})});
+      await p.loadModel(buf);proc=p;
+    }
+    const CH=44100*40,n=Math.ceil(L.length/CH),out=new Float32Array(L.length);
+    for(let i=0;i<n;i++){
+      const a=i*CH,b=Math.min(L.length,a+CH);
+      proc.onProgress=({progress})=>post('p',{p:(i+progress)/n});
+      const r=await proc.separate(L.slice(a,b),R.slice(a,b));
+      const vl=r.vocals.left,vr=r.vocals.right;for(let k=0;k<vl.length;k++)out[a+k]=(vl[k]+vr[k])/2;
+      post('p',{p:(i+1)/n});
+    }
+    post('done',{out});
+  }catch(err){proc=null;post('err',{msg:err.message||String(err)})}
+};`;
+let sepW=null,sepFile=null,sepUrl=null,sepBusy=false;
+function smsg(t){$('smsg').textContent=t}
 function vmsg(t){$('vname').textContent=t}
 function prog(p){$('prog').classList.toggle('on',p!=null);$('progi').style.width=((p||0)*100)+'%'}
 function setVocals(url,msg){
@@ -515,57 +562,51 @@ function setVocals(url,msg){
   vaud.src=url;hasV=true;peak=0.004;vmsg(msg);
   if(!aud.paused){syncV();vaud.play().catch(()=>{})}
 }
-async function cached(key){try{const c=await caches.open('udolf-veus');return await c.match(key)}catch(e){return null}}
-async function store(key,blob){try{const c=await caches.open('udolf-veus');await c.put(key,new Response(blob))}catch(e){}}
-async function getModel(){
-  try{const c=await caches.open('udolf-model');const r=await c.match(MODEL_URL);if(r)return await r.arrayBuffer()}catch(e){}
-  vmsg('Baixant el separador de veu (172 MB, només la primera vegada; millor amb WiFi)…');
-  const res=await fetch(MODEL_URL);if(!res.ok)throw new Error('no he pogut baixar el model');
-  const tot=+res.headers.get('Content-Length')||172e6,rd=res.body.getReader(),ch=[];let n=0;
-  for(;;){const {done,value}=await rd.read();if(done)break;ch.push(value);n+=value.length;prog(n/tot);vmsg(`Baixant el separador de veu… ${Math.round(n/1e6)} de ${Math.round(tot/1e6)} MB`)}
-  const blob=new Blob(ch);try{const c=await caches.open('udolf-model');await c.put(MODEL_URL,new Response(blob))}catch(e){}
-  return await blob.arrayBuffer();
-}
-function wavMono(l,r,sr){
-  const n=l.length,b=new ArrayBuffer(44+n*2),d=new DataView(b);
+function wavMono(x,sr){
+  const n=x.length,b=new ArrayBuffer(44+n*2),d=new DataView(b);
   const w=(o,s)=>{for(let i=0;i<s.length;i++)d.setUint8(o+i,s.charCodeAt(i))};
   w(0,'RIFF');d.setUint32(4,36+n*2,true);w(8,'WAVEfmt ');d.setUint32(16,16,true);d.setUint16(20,1,true);d.setUint16(22,1,true);d.setUint32(24,sr,true);d.setUint32(28,sr*2,true);d.setUint16(32,2,true);d.setUint16(34,16,true);w(36,'data');d.setUint32(40,n*2,true);
-  for(let i=0;i<n;i++){const v=Math.max(-1,Math.min(1,(l[i]+r[i])/2));d.setInt16(44+i*2,v*32767,true)}
+  for(let i=0;i<n;i++){const v=Math.max(-1,Math.min(1,x[i]));d.setInt16(44+i*2,v*32767,true)}
   return new Blob([b],{type:'audio/wav'});
 }
-async function autoSep(f){
-  const job=++sepJob,key='/udolf-veu/'+encodeURIComponent(f.name)+'-'+f.size;
-  const hit=await cached(key);
-  if(hit){if(job===sepJob)setVocals(URL.createObjectURL(await hit.blob()),'Veu separada (ja la tenia guardada) ✓ La boca segueix només el cantant.');return}
-  const was=$('veu').checked;$('veu').checked=true;peak=0.004; // mentrestant, filtre ràpid
+const keyOf=f=>'/udolf-veu/'+encodeURIComponent(f.name)+'-'+f.size;
+function showResult(blob,cachedMsg){
+  if(sepUrl)URL.revokeObjectURL(sepUrl);sepUrl=URL.createObjectURL(blob);
+  $('sprev').src=sepUrl;$('sdl').href=sepUrl;$('sdl').download=sepFile.name.replace(/\.[^.]+$/,'')+' - veu.wav';
+  $('sres').hidden=false;prog(null);sepBusy=false;
+  smsg(cachedMsg||'Fet ✓ Aquí tens la veu sola. Escolta-la, descarrega-la o prem "Fer-la cantar ara".');
+}
+$('sfile').addEventListener('change',async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  if(sepBusy){smsg('Encara estic separant una altra cançó. Espera que acabi.');return}
+  sepFile=f;$('sres').hidden=true;
+  try{const c=await caches.open('udolf-veus');const r=await c.match(keyOf(f));if(r){showResult(await r.blob(),'Aquesta cançó ja la tenia separada ✓');return}}catch(e){}
+  sepBusy=true;prog(0);smsg('Llegint la cançó…');
   try{
-    vmsg('Preparant el separador de veu… mentrestant faig servir el filtre ràpid.');prog(0);
-    const ort=await import(ORT+'ort.webgpu.min.mjs');
-    ort.env.wasm.wasmPaths=ORT;if(!self.crossOriginIsolated)ort.env.wasm.numThreads=1;
-    const {DemucsProcessor}=await import('https://cdn.jsdelivr.net/npm/demucs-web@1.0.2/src/index.js');
-    if(!demucs){
-      const buf=await getModel();
-      vmsg('Engegant el separador…');
-      demucs=new DemucsProcessor({ort,onProgress:({progress})=>{if(job===sepJob){prog(progress);vmsg(`Separant la veu… ${Math.round(progress*100)}% (pot trigar uns minuts; la cançó ja sona)`)}}});
-      await demucs.loadModel(buf);
-    }
-    if(job!==sepJob)return;
-    vmsg('Llegint la cançó…');
     const raw=await new (window.AudioContext||window.webkitAudioContext)().decodeAudioData(await f.arrayBuffer());
     const len=Math.ceil(raw.duration*44100),oc=new OfflineAudioContext(2,len,44100),src=oc.createBufferSource();
     src.buffer=raw;src.connect(oc.destination);src.start();const rs=await oc.startRendering();
-    const out=await demucs.separate(rs.getChannelData(0),rs.getChannelData(1));
-    if(job!==sepJob)return;
-    const wav=wavMono(out.vocals.left,out.vocals.right,44100);store(key,wav);
-    $('veu').checked=was;prog(null);
-    setVocals(URL.createObjectURL(wav),'Veu separada ✓ Sents la música, però la boca segueix només el cantant.');
-    log('Veu separada de: '+f.name,'sys');
-  }catch(e){
-    if(job!==sepJob)return;prog(null);
-    vmsg('No he pogut separar la veu aquí ('+e.message+'). Faig servir el filtre ràpid; també pots afegir la veu a mà (B).');
-    log('Separació de veu: '+e.message,'sys');
-  }
-}
+    const L=rs.getChannelData(0).slice(),R=rs.getChannelData(1).slice();
+    if(!sepW){
+      sepW=new Worker(URL.createObjectURL(new Blob([WORKER],{type:'text/javascript'})),{type:'module'});
+      sepW.onmessage=async({data:m})=>{
+        if(m.t==='m')smsg(m.msg);
+        else if(m.t==='dl'){prog(m.n/m.tot);smsg(`Baixant el separador (només la primera vegada; millor amb WiFi)… ${Math.round(m.n/1e6)} de ${Math.round(m.tot/1e6)} MB`)}
+        else if(m.t==='p'){prog(m.p);smsg(`Separant la veu… ${Math.round(m.p*100)}%. Pots continuar fent servir la web.`)}
+        else if(m.t==='done'){const wav=wavMono(m.out,44100);try{const c=await caches.open('udolf-veus');await c.put(keyOf(sepFile),new Response(wav))}catch(e){}showResult(wav);log('Veu separada: '+sepFile.name,'sys')}
+        else if(m.t==='err'){sepBusy=false;prog(null);smsg('No he pogut separar la veu ('+m.msg+'). Pots fer servir vocalremover.org o UVR i pujar la veu al pas 2 (B).');log('Separació: '+m.msg,'sys')}
+      };
+      sepW.onerror=ev=>{sepBusy=false;prog(null);smsg('El separador ha fallat ('+(ev.message||'error')+').');sepW=null};
+    }
+    smsg('Preparant el separador…');
+    sepW.postMessage({L,R},[L.buffer,R.buffer]);
+  }catch(err){sepBusy=false;prog(null);smsg('No he pogut llegir aquesta cançó ('+err.message+').')}
+});
+$('suse').addEventListener('click',()=>{
+  if(!sepFile||!sepUrl)return;
+  loadSong(sepFile);
+  setVocals(sepUrl,'Veu: '+sepFile.name+' ✓ Sents la música i la boca segueix només el cantant.');
+});
 
 /* ---------- Entrada i sons ---------- */
 let soOn=false,sac=null;
