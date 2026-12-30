@@ -422,12 +422,15 @@ function talkErr(m){
 document.addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(b)play(b.dataset.c)});
 
 /* Moviments automàtics + dibuix */
-const BOCA_MAX=1; // obertura màxima de la boca (1 = fins a 100°)
+let xerrava=false,centreX=100,costat=1;
+const BOCA_MAX=1; // obertura màxima de la boca (1 = fins a 50°)
 let nextLook=0,nextBlink=0,blinkEnd=0,nextTorso=0,torsFree=true,audioLvl=-1;
 function idle(now){
   if(!busy&&now>nextLook){target.ex=60+Math.random()*60;target.ey=75+Math.random()*30;nextLook=now+1200+Math.random()*2500}
   if(now>nextBlink){blinkEnd=now+140;nextBlink=now+2500+Math.random()*3000}
-  if(!busy&&torsFree&&now>nextTorso){const P=[100,100,100,80,120,70,130,60,140,50,150,100,85,115];let t=P[Math.floor(Math.random()*P.length)];if(Math.random()<.05)t=Math.random()<.5?15:165;t=Math.max(pos.torso-60,Math.min(pos.torso+60,t));target.torso=t;target.ex=t>100?120:t<100?60:90;const act=audioLvl>=0;nextLook=now+(act?900:2500);nextTorso=now+(act?1500+Math.random()*2500:5000+Math.random()*9000)}
+  if(!!speaking!==xerrava){xerrava=!!speaking;centreX=Math.max(80,Math.min(120,target.torso));nextTorso=now+(speaking?200:2500+Math.random()*3500)}
+  if(!busy&&torsFree&&speaking&&now>nextTorso){costat=-costat;target.torso=centreX+costat*(9+Math.random()*9);nextTorso=now+900+Math.random()*1100}
+  if(!busy&&torsFree&&!speaking&&now>nextTorso){const P=[100,100,100,80,120,70,130,60,140,50,150,100,85,115];let t=P[Math.floor(Math.random()*P.length)];if(Math.random()<.05)t=Math.random()<.5?15:165;t=Math.max(pos.torso-60,Math.min(pos.torso+60,t));target.torso=t;target.ex=t>100?120:t<100?60:90;const act=audioLvl>=0;nextLook=now+(act?900:2500);nextTorso=now+(act?1500+Math.random()*2500:5000+Math.random()*9000)}
   if(audioLvl>=0)target.mouth=audioLvl*0.4*BOCA_MAX;
   else target.mouth=speaking?(Math.random()<.5?(10+Math.random()*30)*BOCA_MAX:0):0;
 }
@@ -441,15 +444,15 @@ function draw(){
   E('armL').setAttribute('transform',`rotate(${pos.arms*0.9} 110 235)`);
   E('armR').setAttribute('transform',`rotate(${-pos.arms*0.3} 290 235)`);
   E('torso').setAttribute('transform',`rotate(${(100-pos.torso)*0.15} 200 360)`);
-  S.forEach(([k])=>{const v=Math.round(k==='lid'&&performance.now()<blinkEnd?100:pos[k]);E('b_'+k).style.width=(v/180*100)+'%';E('v_'+k).textContent=(k==='mouth'?Math.round(65+v*.875):v)+'°'});
+  S.forEach(([k])=>{const v=Math.round(k==='lid'&&performance.now()<blinkEnd?100:pos[k]);E('b_'+k).style.width=(v/180*100)+'%';E('v_'+k).textContent=(k==='mouth'?Math.round(2+v*1.2):v)+'°'});
 }
 function tick(now){
   idle(now);
-  for(const k in pos)pos[k]+=(target[k]-pos[k])*(k==='mouth'?.5:(k==='torso'&&!busy)?(audioLvl>=0?.09:.03):.18);
+  for(const k in pos)pos[k]+=(target[k]-pos[k])*(k==='mouth'?.5:(k==='torso'&&!busy)?(speaking?.06:audioLvl>=0?.09:.03):.18);
   draw();requestAnimationFrame(tick);
 }
 /* Àudio -> boca */
-let peakA=0.02,peak=0.004,ac=null,an=null,elSrc=null,micStream=null,micSrc=null,lastSent=-99,lastT=0,smooth=0;
+let peak=0.004,ac=null,an=null,elSrc=null,micStream=null,micSrc=null,lastSent=-99,lastT=0,smooth=0;
 const aud=$('aud');
 let anM=null,anS=null,inV=null;
 function ensureAC(){
@@ -470,9 +473,36 @@ function ensureAC(){
 }
 function rmsOf(a){a.getFloatTimeDomainData(buf);let q=0;for(let i=0;i<buf.length;i++)q+=buf[i]*buf[i];return Math.sqrt(q/buf.length)}
 const buf=new Float32Array(1024);
+/* Quan parla la IA: volum real de l'ona (el volum que dona ElevenLabs va tan suavitzat que la boca es quedava oberta) */
+let vbuf=null,deOna=null,hi=0,lo=0,top_=0,bocaV=0;
+function agentRms(){
+  let a=null;try{a=conv.output.getAnalyser()}catch(e){}
+  const ona=!!(a&&a.getFloatTimeDomainData);
+  if(ona!==deOna){deOna=ona;hi=0}                                // les dues mesures no es poden comparar: torna a començar
+  if(!ona)return conv.getOutputVolume()||0;
+  if(!vbuf||vbuf.length!==a.fftSize)vbuf=new Float32Array(a.fftSize);
+  a.getFloatTimeDomainData(vbuf);let q=0;const n=Math.min(1024,vbuf.length);
+  for(let i=vbuf.length-n;i<vbuf.length;i++)q+=vbuf[i]*vbuf[i];
+  return Math.sqrt(q/n);
+}
+/* Cada síl·laba: compara el volum d'ara amb el més fluix i el més fort de l'última estona, i obre o tanca del tot segons això */
+function boca(r){
+  if(!hi){hi=r||.01;lo=0;top_=hi;bocaV=0}
+  top_=Math.max(r,top_*.995,.004);
+  hi=Math.max(r,hi-(hi-lo)*.10);lo=Math.min(r,lo+(hi-lo)*.10);
+  if(r<top_*.07){bocaV=0;return 0}                               // silenci entre paraules: tancada
+  const c=(r-lo)/Math.max(hi-lo,top_*.12),f=Math.min(1,Math.sqrt(r/top_)*1.15);
+  const v=Math.max(0,Math.min(1,c))*f;
+  bocaV=v>bocaV?v:bocaV*.25+v*.75;
+  return Math.round(Math.min(1,bocaV)*100);
+}
 function meter(){
-  const agentV=conv&&speaking&&conv.getOutputVolume;
-  if(agentV){const r=conv.getOutputVolume()||0;peakA=Math.max(r,peakA*0.995,0.02);const v=Math.round(Math.max(0,Math.min(100,(r-peakA*.12)/(peakA*.88)*100)));audioLvl=v;$('lvl').style.width=v+'%';const now=performance.now();if(Math.abs(v-lastSent)>=4||now-lastT>250){lastSent=v;lastT=now;sendRaw('m'+v)}return}
+  if(conv&&speaking&&conv.getOutputVolume){
+    const v=boca(agentRms());audioLvl=v;$('lvl').style.width=v+'%';
+    const now=performance.now();if(Math.abs(v-lastSent)>=4||now-lastT>250){lastSent=v;lastT=now;sendRaw('m'+v)}
+    return;
+  }
+  hi=0;
   const on=(!aud.paused&&!aud.ended)||micStream;
   if(!on||!an){if(audioLvl>=0){audioLvl=-1;sendRaw('m0');$('lvl').style.width='0'}return}
   const useV=hasV&&!vaud.paused&&anV;
